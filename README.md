@@ -19,6 +19,12 @@ Interactive **3D Digital Twin & GTA-style open-world explorer** for **Zaheerabad
   - **Dynamic Sun Elevation (`12°–78°`)** with GLSL sky dome, drifting clouds, and automatic warm dusk/night lighting.
 - **Built-in Blender Flythrough:** Watch the rendered `1280×720` EEVEE Next flythrough video right inside the Layers panel.
 
+- **Responsive Across Devices & Browsers:**
+  - Safe-area aware (`viewport-fit=cover`, `100dvh`, `-webkit-backdrop-filter`) for Safari, Chrome, Firefox, Edge, tablets, and notched phones.
+  - Automatic collapsible search & layers sheet on mobile (`≤ 680 px`).
+  - **On-screen multi-touch GTA driving controls** (Left/Right steering, Gas, Brake/Reverse, and NOS Turbo boost) appear automatically on mobile/touch devices!
+  - Responsive portrait FOV adjustment and horizontal swipe dock.
+
 ## Run Locally
 ```bash
 npm install

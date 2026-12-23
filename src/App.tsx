@@ -17,6 +17,11 @@ import {
   Car,
   Bike,
   Volume2,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  ChevronDown,
+  Zap,
 } from 'lucide-react';
 import {
   applyArchitecturalDetails,
@@ -177,7 +182,8 @@ export default function App() {
   const [places, setPlaces] = useState<PlacePin[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1120);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1080);
   const [travelMode, setTravelMode] = useState<TravelMode>('orbit');
   const [vehicleKind, setVehicleKind] = useState<VehicleKind>('car');
   const [telemetry, setTelemetry] = useState<GtaTelemetry>({
@@ -519,11 +525,22 @@ export default function App() {
     window.addEventListener('keyup', onKeyUp);
 
     const onResize = () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      // Slightly widen FOV on narrow portrait phones so the city & highway stay comfortably framed!
+      if (modeRef.current === 'orbit') {
+        camera.fov = w < h ? 58 : 48;
+      }
       camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(w, h, false);
+      if (w < 1024 && panelOpenRef.current) {
+        setPanelOpen(false);
+      }
     };
     window.addEventListener('resize', onResize);
+    onResize();
 
     const drawMinimap = (tel: GtaTelemetry) => {
       const mc = minimapCanvasRef.current;
@@ -669,7 +686,8 @@ export default function App() {
       const h = window.innerHeight;
       const activePlaces = placesRef.current;
       const placedBoxes: [number, number, number, number][] = [];
-      const maxRight = panelOpenRef.current ? w - 300 : w - 24;
+      const maxRight = panelOpenRef.current && w >= 680 ? w - 300 : w - 18;
+      const topCut = w <= 680 ? 64 : 30;
       for (const pin of activePlaces) {
         const el = pinElsRef.current[pin.id];
         if (!el || !pin.pos) continue;
@@ -687,7 +705,7 @@ export default function App() {
         }
         const sx = (projVec.x * 0.5 + 0.5) * w;
         const sy = (-projVec.y * 0.5 + 0.5) * h;
-        if (sx < 24 || sx > maxRight || sy < 30 || sy > h - 82) {
+        if (sx < 20 || sx > maxRight || sy < topCut || sy > h - 78) {
           el.style.opacity = '0';
           el.style.pointerEvents = 'none';
           continue;
@@ -856,6 +874,10 @@ export default function App() {
     };
   };
 
+  const setTouchKey = (code: string, pressed: boolean) => {
+    keysRef.current[code] = pressed;
+  };
+
   const filteredPlaces = searchQuery.trim()
     ? places.filter((p) => p.name.toLowerCase().includes(searchQuery.trim().toLowerCase())).slice(0, 12)
     : places.slice(0, 10);
@@ -896,7 +918,7 @@ export default function App() {
         <div className="brand-meta">{places.length} Real Places • OSM Traffic • GTA Mode</div>
       </div>
 
-      <div className="search-wrap">
+      <div className={`search-wrap ${mobileSearchOpen ? 'mobile-open' : ''}`}>
         <div className="search-box">
           <Search size={14} color="#e5b24f" />
           <input
@@ -908,6 +930,19 @@ export default function App() {
             onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
+          {mobileSearchOpen && (
+            <button
+              type="button"
+              className="search-close-btn"
+              aria-label="Close search"
+              onClick={() => {
+                setMobileSearchOpen(false);
+                setSearchFocused(false);
+              }}
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
         {searchFocused && filteredPlaces.length > 0 && (
           <div className="search-results">
@@ -917,7 +952,10 @@ export default function App() {
                 type="button"
                 className="search-item"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => flyToPlace(p)}
+                onClick={() => {
+                  setMobileSearchOpen(false);
+                  flyToPlace(p);
+                }}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                   <span className="city-pin-dot" style={{ background: CAT_COLORS[p.cat] || '#e5b24f' }} />
@@ -980,13 +1018,78 @@ export default function App() {
               </div>
             </div>
           </div>
-          <div className="drive-hint">
+          <div className="drive-hint is-gta">
             <span><span className="kbd">W</span><span className="kbd">A</span><span className="kbd">S</span><span className="kbd">D</span> Drive</span>
             <span><span className="kbd">Shift</span> Turbo</span>
             <span><span className="kbd">Space</span> Drift</span>
             <span><span className="kbd">V</span> Car/Bike</span>
             <span><span className="kbd">H</span> Horn</span>
             <span><span className="kbd">Esc</span> Exit</span>
+          </div>
+          {/* Mobile / Tablet Multi-Touch GTA Driving Controls */}
+          <div className="touch-controls">
+            <div className="touch-cluster">
+              <button
+                type="button"
+                className="touch-btn"
+                aria-label="Steer left"
+                onPointerDown={() => setTouchKey('KeyA', true)}
+                onPointerUp={() => setTouchKey('KeyA', false)}
+                onPointerLeave={() => setTouchKey('KeyA', false)}
+                onPointerCancel={() => setTouchKey('KeyA', false)}
+              >
+                <ChevronLeft size={24} />
+              </button>
+              <button
+                type="button"
+                className="touch-btn"
+                aria-label="Steer right"
+                onPointerDown={() => setTouchKey('KeyD', true)}
+                onPointerUp={() => setTouchKey('KeyD', false)}
+                onPointerLeave={() => setTouchKey('KeyD', false)}
+                onPointerCancel={() => setTouchKey('KeyD', false)}
+              >
+                <ChevronRight size={24} />
+              </button>
+            </div>
+            <div className="touch-cluster">
+              <div className="touch-stack">
+                <button
+                  type="button"
+                  className="touch-btn turbo"
+                  aria-label="Turbo boost"
+                  onPointerDown={() => setTouchKey('ShiftLeft', true)}
+                  onPointerUp={() => setTouchKey('ShiftLeft', false)}
+                  onPointerLeave={() => setTouchKey('ShiftLeft', false)}
+                  onPointerCancel={() => setTouchKey('ShiftLeft', false)}
+                >
+                  <Zap size={14} />
+                  NOS
+                </button>
+                <button
+                  type="button"
+                  className="touch-btn brake"
+                  aria-label="Brake or reverse"
+                  onPointerDown={() => setTouchKey('KeyS', true)}
+                  onPointerUp={() => setTouchKey('KeyS', false)}
+                  onPointerLeave={() => setTouchKey('KeyS', false)}
+                  onPointerCancel={() => setTouchKey('KeyS', false)}
+                >
+                  <ChevronDown size={22} />
+                </button>
+              </div>
+              <button
+                type="button"
+                className="touch-btn gas"
+                aria-label="Accelerate"
+                onPointerDown={() => setTouchKey('KeyW', true)}
+                onPointerUp={() => setTouchKey('KeyW', false)}
+                onPointerLeave={() => setTouchKey('KeyW', false)}
+                onPointerCancel={() => setTouchKey('KeyW', false)}
+              >
+                <ChevronUp size={26} />
+              </button>
+            </div>
           </div>
         </>
       )}
@@ -1005,10 +1108,32 @@ export default function App() {
         </div>
       )}
 
-      <button type="button" className="layers-toggle" onClick={() => setPanelOpen((v) => !v)}>
-        <Layers size={15} />
-        Layers &amp; Sun
-      </button>
+      <div className="top-right-actions">
+        <button
+          type="button"
+          className="mobile-search-btn"
+          aria-label="Search places"
+          onClick={() => {
+            setPanelOpen(false);
+            setMobileSearchOpen((v) => !v);
+            setSearchFocused(true);
+          }}
+        >
+          <Search size={15} />
+        </button>
+        <button
+          type="button"
+          className="layers-toggle"
+          aria-label="Layers and sun controls"
+          onClick={() => {
+            setMobileSearchOpen(false);
+            setPanelOpen((v) => !v);
+          }}
+        >
+          <Layers size={15} />
+          <span className="layers-label">Layers &amp; Sun</span>
+        </button>
+      </div>
 
       {panelOpen && (
         <aside className="layers-panel">
